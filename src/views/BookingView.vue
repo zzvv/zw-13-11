@@ -35,18 +35,44 @@
         <div class="info-card">
           <h3>价格明细</h3>
           <div class="price-detail">
-            <div class="row">
-              <span>{{ isFlight ? '机票' : '房费' }}（1人）</span>
-              <span>¥{{ route.query.price }}</span>
-            </div>
+            <template v-if="isFlight">
+              <div class="row" v-if="searchParams.adults > 0">
+                <span>机票（成人 {{ searchParams.adults }}人）</span>
+                <span>¥{{ adultPrice }}</span>
+              </div>
+              <div class="row" v-if="searchParams.children > 0">
+                <span>机票（儿童 {{ searchParams.children }}人）</span>
+                <span>¥{{ childPrice }}</span>
+              </div>
+              <div class="row" v-if="searchParams.infants > 0">
+                <span>机票（婴儿 {{ searchParams.infants }}人）</span>
+                <span>¥{{ infantPrice }}</span>
+              </div>
+            </template>
+            <template v-else>
+              <div class="row">
+                <span>房费（{{ searchParams.rooms }}间）</span>
+                <span>¥{{ route.query.price }}</span>
+              </div>
+            </template>
             <div class="row">
               <span>税费</span>
-              <span>¥{{ Math.round(route.query.price * 0.1) }}</span>
+              <span>¥{{ taxPrice }}</span>
             </div>
             <div class="row total">
               <span>应付总额</span>
               <span class="amount">¥{{ totalPrice }}</span>
             </div>
+          </div>
+        </div>
+
+        <div class="info-card" v-if="isFlight">
+          <h3>乘机人数量</h3>
+          <div class="passenger-count">
+            <span v-if="searchParams.adults > 0" class="count-tag">成人 {{ searchParams.adults }}</span>
+            <span v-if="searchParams.children > 0" class="count-tag child">儿童 {{ searchParams.children }}</span>
+            <span v-if="searchParams.infants > 0" class="count-tag infant">婴儿 {{ searchParams.infants }}</span>
+            <span class="count-total">共 {{ totalPassengers }} 人</span>
           </div>
         </div>
 
@@ -62,30 +88,72 @@
 
       <!-- Step 2: Passenger Info -->
       <div v-else-if="step === 1" class="step-content">
-        <div class="info-card">
-          <h3>乘机人信息</h3>
-          <el-form :model="passengerForm" label-width="100px">
+        <div v-if="isFlight">
+          <div class="info-card contact-card">
+            <h3>联系人信息</h3>
+            <el-form :model="contactForm" label-width="100px">
+              <el-form-item label="手机号">
+                <el-input v-model="contactForm.phone" placeholder="请输入联系人手机号" />
+              </el-form-item>
+              <el-form-item label="邮箱">
+                <el-input v-model="contactForm.email" placeholder="请输入邮箱（选填）" />
+              </el-form-item>
+            </el-form>
+          </div>
+
+          <div
+            v-for="(passenger, index) in passengers"
+            :key="index"
+            class="info-card passenger-card"
+            :class="[passenger.type]"
+          >
+            <div class="passenger-header">
+              <h3>乘机人 {{ index + 1 }}</h3>
+              <el-tag v-if="passenger.type === 'adult'" type="info" size="small">成人 · 12岁及以上</el-tag>
+              <el-tag v-else-if="passenger.type === 'child'" type="warning" size="small">儿童 · 2-11岁</el-tag>
+              <el-tag v-else-if="passenger.type === 'infant'" type="danger" size="small">婴儿 · 2岁以下</el-tag>
+            </div>
+            <el-form :model="passenger" label-width="100px">
+              <el-form-item label="姓名">
+                <el-input v-model="passenger.name" placeholder="请输入姓名" />
+              </el-form-item>
+              <el-form-item label="证件类型">
+                <el-select v-model="passenger.idType" style="width: 100%">
+                  <el-option label="身份证" value="idcard" />
+                  <el-option label="护照" value="passport" />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="证件号码">
+                <el-input v-model="passenger.idNumber" placeholder="请输入证件号码" />
+              </el-form-item>
+              <el-form-item v-if="passenger.type === 'infant'" label="出生日期">
+                <el-date-picker
+                  v-model="passenger.birthDate"
+                  type="date"
+                  placeholder="请选择出生日期"
+                  style="width: 100%"
+                  value-format="YYYY-MM-DD"
+                />
+              </el-form-item>
+            </el-form>
+          </div>
+        </div>
+
+        <div v-else class="info-card">
+          <h3>入住人信息</h3>
+          <el-form :model="hotelGuestForm" label-width="100px">
             <el-form-item label="姓名">
-              <el-input v-model="passengerForm.name" placeholder="请输入姓名" />
+              <el-input v-model="hotelGuestForm.name" placeholder="请输入入住人姓名" />
             </el-form-item>
             <el-form-item label="手机号">
-              <el-input v-model="passengerForm.phone" placeholder="请输入手机号" />
-            </el-form-item>
-            <el-form-item label="证件类型">
-              <el-select v-model="passengerForm.idType" style="width: 100%">
-                <el-option label="身份证" value="idcard" />
-                <el-option label="护照" value="passport" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="证件号码">
-              <el-input v-model="passengerForm.idNumber" placeholder="请输入证件号码" />
+              <el-input v-model="hotelGuestForm.phone" placeholder="请输入手机号" />
             </el-form-item>
           </el-form>
         </div>
 
         <div class="step-actions">
           <el-button @click="step = 0">上一步</el-button>
-          <el-button type="primary" size="large" @click="step = 2">下一步</el-button>
+          <el-button type="primary" size="large" @click="goToPayment">下一步</el-button>
         </div>
       </div>
 
@@ -116,24 +184,38 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useOrdersStore } from '../stores/orders'
+import { useSearchStore } from '../stores/search'
 import { generateFlights } from '../data/mockFlights'
 import { generateHotels } from '../data/mockHotels'
 
 const route = useRoute()
 const router = useRouter()
 const ordersStore = useOrdersStore()
+const searchStore = useSearchStore()
 
 const step = ref(0)
 const payMethod = ref('alipay')
 
 const isFlight = computed(() => route.params.type === 'flight')
-const totalPrice = computed(() => {
-  const price = Number(route.query.price) || 0
-  return price + Math.round(price * 0.1)
+const searchParams = computed(() => searchStore.searchParams)
+
+const basePrice = computed(() => Number(route.query.price) || 0)
+const totalPassengers = computed(() => {
+  if (!isFlight.value) return 1
+  return searchParams.value.adults + searchParams.value.children + searchParams.value.infants
 })
+
+const adultPrice = computed(() => basePrice.value * searchParams.value.adults)
+const childPrice = computed(() => Math.round(basePrice.value * 0.75) * searchParams.value.children)
+const infantPrice = computed(() => Math.round(basePrice.value * 0.1) * searchParams.value.infants)
+
+const flightSubtotal = computed(() => adultPrice.value + childPrice.value + infantPrice.value)
+const subtotalPrice = computed(() => isFlight.value ? flightSubtotal.value : basePrice.value)
+const taxPrice = computed(() => Math.round(subtotalPrice.value * 0.1))
+const totalPrice = computed(() => subtotalPrice.value + taxPrice.value)
 
 const item = computed(() => {
   if (isFlight.value) {
@@ -145,12 +227,85 @@ const item = computed(() => {
   }
 })
 
-const passengerForm = ref({
-  name: '',
+const contactForm = ref({
   phone: '',
-  idType: 'idcard',
-  idNumber: ''
+  email: ''
 })
+
+const hotelGuestForm = ref({
+  name: '',
+  phone: ''
+})
+
+const passengers = ref([])
+
+function initPassengers() {
+  const list = []
+  for (let i = 0; i < searchParams.value.adults; i++) {
+    list.push({
+      type: 'adult',
+      name: '',
+      idType: 'idcard',
+      idNumber: '',
+      birthDate: ''
+    })
+  }
+  for (let i = 0; i < searchParams.value.children; i++) {
+    list.push({
+      type: 'child',
+      name: '',
+      idType: 'idcard',
+      idNumber: '',
+      birthDate: ''
+    })
+  }
+  for (let i = 0; i < searchParams.value.infants; i++) {
+    list.push({
+      type: 'infant',
+      name: '',
+      idType: 'idcard',
+      idNumber: '',
+      birthDate: ''
+    })
+  }
+  passengers.value = list
+}
+
+onMounted(() => {
+  if (isFlight.value) {
+    initPassengers()
+  }
+})
+
+function goToPayment() {
+  if (isFlight.value) {
+    if (!contactForm.value.phone) {
+      ElMessage.warning('请填写联系人手机号')
+      return
+    }
+    for (let i = 0; i < passengers.value.length; i++) {
+      const p = passengers.value[i]
+      if (!p.name) {
+        ElMessage.warning(`请填写乘机人 ${i + 1} 的姓名`)
+        return
+      }
+      if (!p.idNumber) {
+        ElMessage.warning(`请填写乘机人 ${i + 1} 的证件号码`)
+        return
+      }
+      if (p.type === 'infant' && !p.birthDate) {
+        ElMessage.warning(`请填写乘机人 ${i + 1} 的出生日期`)
+        return
+      }
+    }
+  } else {
+    if (!hotelGuestForm.value.name || !hotelGuestForm.value.phone) {
+      ElMessage.warning('请填写入住人信息')
+      return
+    }
+  }
+  step.value = 2
+}
 
 function submitOrder() {
   const order = {
@@ -159,8 +314,16 @@ function submitOrder() {
     itemName: item.value ? (isFlight.value ? item.value.airline.name + ' ' + item.value.flightNo : item.value.name) : '',
     platform: route.query.platform,
     price: totalPrice.value,
-    passenger: { ...passengerForm.value }
+    passengerCount: totalPassengers.value
   }
+
+  if (isFlight.value) {
+    order.contact = { ...contactForm.value }
+    order.passengers = passengers.value.map(p => ({ ...p }))
+  } else {
+    order.passenger = { ...hotelGuestForm.value }
+  }
+
   const newOrder = ordersStore.addOrder(order)
   ElMessage.success('订单提交成功')
   router.push('/orders')
@@ -182,6 +345,51 @@ function submitOrder() {
   margin-bottom: 16px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.04);
   h3 { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+}
+.passenger-card {
+  border-left: 4px solid #dcdfe6;
+  &.adult { border-left-color: #409eff; }
+  &.child { border-left-color: #e6a23c; }
+  &.infant { border-left-color: #f56c6c; }
+  .passenger-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    h3 { margin-bottom: 0; }
+  }
+}
+.contact-card {
+  border-left: 4px solid #67c23a;
+}
+.passenger-count {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  .count-tag {
+    display: inline-block;
+    padding: 4px 12px;
+    background: #ecf5ff;
+    color: #409eff;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    &.child {
+      background: #fdf6ec;
+      color: #e6a23c;
+    }
+    &.infant {
+      background: #fef0f0;
+      color: #f56c6c;
+    }
+  }
+  .count-total {
+    margin-left: auto;
+    font-size: 14px;
+    font-weight: 600;
+    color: #303133;
+  }
 }
 .flight-summary {
   .airline { font-size: 16px; font-weight: 600; margin-bottom: 8px; }

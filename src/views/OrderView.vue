@@ -32,7 +32,25 @@
           <div class="order-info">
             <div class="order-name">{{ order.itemName }}</div>
             <div class="order-detail">预订平台: {{ order.platform }}</div>
-            <div class="order-detail" v-if="order.passenger">乘机人: {{ order.passenger.name }}</div>
+            <template v-if="order.type === 'flight'">
+              <div class="order-detail" v-if="order.passengerCount">乘机人数: {{ order.passengerCount }}人</div>
+              <div class="order-detail passengers-list" v-if="order.passengers && order.passengers.length">
+                <span class="passengers-label">乘机人:</span>
+                <span
+                  v-for="(p, idx) in order.passengers"
+                  :key="idx"
+                  class="passenger-tag"
+                  :class="[p.type]"
+                >
+                  <span class="type-label">{{ typeLabel(p.type) }}</span>
+                  {{ p.name }}
+                </span>
+              </div>
+              <div class="order-detail" v-else-if="order.passenger">乘机人: {{ order.passenger.name }}</div>
+            </template>
+            <template v-else>
+              <div class="order-detail" v-if="order.passenger">入住人: {{ order.passenger.name }}</div>
+            </template>
           </div>
           <div class="order-price">
             <span class="amount">¥{{ order.price }}</span>
@@ -68,6 +86,13 @@ function statusType(status) {
   if (status === '待支付') return 'warning'
   if (status === '已支付') return 'success'
   if (status === '已取消') return 'info'
+  return ''
+}
+
+function typeLabel(type) {
+  if (type === 'adult') return '成人'
+  if (type === 'child') return '儿童'
+  if (type === 'infant') return '婴儿'
   return ''
 }
 
@@ -133,7 +158,40 @@ function cancel(id) {
     .order-info {
       flex: 1;
       .order-name { font-size: 16px; font-weight: 600; }
-      .order-detail { font-size: 12px; color: #909399; margin-top: 4px; }
+      .order-detail {
+        font-size: 12px;
+        color: #909399;
+        margin-top: 4px;
+        &.passengers-list {
+          display: flex;
+          align-items: flex-start;
+          flex-wrap: wrap;
+          gap: 4px;
+          .passengers-label {
+            margin-right: 4px;
+          }
+          .passenger-tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 1px 6px;
+            border-radius: 4px;
+            background: #f4f4f5;
+            color: #606266;
+            margin-right: 4px;
+            .type-label {
+              font-size: 11px;
+              padding: 0 4px;
+              margin-right: 4px;
+              border-radius: 3px;
+              background: #409eff;
+              color: #fff;
+            }
+            &.adult .type-label { background: #409eff; }
+            &.child .type-label { background: #e6a23c; }
+            &.infant .type-label { background: #f56c6c; }
+          }
+        }
+      }
     }
     .order-price {
       .amount { font-size: 20px; font-weight: 700; color: #f56c6c; }
